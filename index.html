@@ -149,6 +149,13 @@ input[type=number],input[type=text],input[type=date],input[type=time],input[type
 .g-chips{display:flex;flex-wrap:wrap;gap:5px;padding:8px}
 .g-chips .g-nm{background:var(--soft);padding:3px 8px;border-radius:12px;font-size:14px}
 .g-set{text-align:left;font-weight:600;font-size:12px}
+.g-card li.abs .g-nm{opacity:.5;text-decoration:line-through}
+.g-add{width:calc(100% - 16px);margin:0 8px 8px;font-size:12px!important;padding:3px 6px!important;color:var(--muted)!important;background:var(--soft)!important;border-color:transparent!important;cursor:pointer}
+.g-task{width:calc(100% - 16px);margin:8px 8px 0;font-size:13px!important;resize:vertical;min-height:38px;background:#fff8d6!important;color:#3a2600!important;border-color:#f0dc9a!important}
+.g-absd{padding:0 8px 6px}
+.g-absd summary{cursor:pointer;font-size:12px;color:var(--muted);padding:4px 0}
+.g-chips .g-nm.abs{opacity:.6;text-decoration:line-through}
+
 .g-roles{display:none;width:100%}
 .g-roles.show{display:flex}
 /* Punktetafel */
@@ -508,6 +515,15 @@ function save(){ state.savedAt=Date.now(); savePending=true; clearTimeout(saveT)
 window.addEventListener('beforeunload', ()=>{ clearTimeout(saveT); try{localStorage.setItem(STORAGE_KEY, ser());}catch(e){} });
 const cls = () => state.classes[state.current];
 const present = () => { const c=cls(); return c.students.filter(n=>!c.absent.includes(n)); };
+function attKey(id){ const L=(typeof lessonInfo==='function')?lessonInfo():null; if(L && L.cls===id) return L.key; return 'd:'+new Date().toDateString(); }
+function setAbsent(c,list){ c.absent=list; const id=Object.keys(state.classes).find(k=>state.classes[k]===c); if(list.length) c.absentKey=attKey(id); else delete c.absentKey; }
+function checkAttReset(){ let cur=false;
+  for(const [id,c] of Object.entries(state.classes)){ if(!c.absent.length) continue;
+    if(!c.absentKey){ c.absentKey='d:'+new Date().toDateString(); continue; }
+    const now=attKey(id), k=c.absentKey;
+    const stale= k.startsWith('d:') ? k!=='d:'+new Date().toDateString() : k!==now;
+    if(stale){ c.absent=[]; delete c.absentKey; if(id===state.current) cur=true; else save(); } }
+  if(cur){ save(); renderAll(); setStatus('✅ Neue Stunde – alle SuS wieder anwesend'); } }
 
 /* ================= Werkzeuge ================= */
 const SYMS = [['🤫','Leise arbeiten'],['👤','Einzelarbeit'],['👫','Partnerarbeit'],['👥','Gruppenarbeit'],['✋','Aufzeigen'],['👂','Zuhören'],['💬','Diskussion'],['💻','Am Computer'],['📖','Lesen'],['✏️','Schreiben'],['🧹','Aufräumen'],['☕','Pause']];
@@ -519,7 +535,7 @@ timer:{icon:'⏳',title:'Timer',w:360,h:290,minW:240,minH:200,init:()=>({total:3
 render(b,w,el){
   b.innerHTML=`<div class="center"><div class="big tm-d"></div><div class="tm-bar"><div></div></div></div>
   <div class="w-tools tm-set"><input type="number" class="tm-m" min="0" max="300" style="width:66px"> min <input type="number" class="tm-s" min="0" max="59" style="width:58px"> s</div>
-  <div class="w-tools tm-pre">${[1,2,3,5,10,15,20,30].map(m=>`<button class="btn" data-p="${m*60}">${m}′</button>`).join('')}</div>
+  <div class="w-tools tm-pre">${(state.settings.timerPresets||[1,2,3,5,10,15,20,30]).map(m=>`<button class="btn" data-p="${Math.round(m*60)}">${m}′</button>`).join('')}<button class="btn tm-edit" title="Schnellwahl-Zeiten ändern">✎</button></div>
   <div class="w-tools"><button class="btn primary tm-go"></button><button class="btn tm-rs">↺ Zurück</button><button class="btn tm-snd"></button></div>`;
   const d=$('.tm-d',b), bar=$('.tm-bar div',b), go=$('.tm-go',b), mi=$('.tm-m',b), si=$('.tm-s',b), snd=$('.tm-snd',b);
   let iv=null, lastPh=null;
@@ -532,7 +548,7 @@ render(b,w,el){
     const f=w.data.total? r/w.data.total : 0;
     bar.style.width=(f*100)+'%'; bar.style.background= f>0.25?'#2fb36b': f>0.1?'#f2a516':'#e5484d';
     go.textContent= running?'⏸ Pause' : (r>0 && r<w.data.total ? '▶ Weiter' : '▶ Start');
-    $$('.tm-set input,.tm-pre button',b).forEach(x=>x.disabled=running);
+    $$('.tm-set input,.tm-pre [data-p]',b).forEach(x=>x.disabled=running);
     snd.textContent= w.data.sound?'🔔 Ton an':'🔕 Ton aus';
     const ph= running ? (r<=Math.min(60,w.data.total*0.25)?'warn':'run') : (r<=0?'end':'stop');
     if(ph!==lastPh && !(ph==='end' && lastPh===null)){ lastPh=ph; if(ph!=='end') emitTimer(ph); }
@@ -545,7 +561,9 @@ render(b,w,el){
   go.onclick=()=> w.data.endAt? pause() : start();
   $('.tm-rs',b).onclick=()=> setTotal(w.data.total);
   snd.onclick=()=>{ w.data.sound=!w.data.sound; draw(); save(); };
-  $$('.tm-pre button',b).forEach(x=>x.onclick=()=>setTotal(+x.dataset.p));
+  $$('.tm-pre [data-p]',b).forEach(x=>x.onclick=()=>setTotal(+x.dataset.p));
+  $('.tm-edit',b).onclick=()=>{ openModal('Timer-Schnellwahl',`<p>Minuten der Schnellwahl-Knöpfe, mit Komma getrennt (z. B. <b>1, 3, 5, 7, 10, 15</b>). Gilt für alle Timer.</p><input type="text" id="tpIn" style="width:100%;font-size:16px" value="${(state.settings.timerPresets||[1,2,3,5,10,15,20,30]).join(', ')}">`,
+    [{label:'Standard',onClick:()=>{ delete state.settings.timerPresets; save(); renderAll(); }},{label:'Abbrechen'},{label:'Speichern',primary:true,onClick:()=>{ const v=$('#tpIn').value.split(/[,; ]+/).map(x=>parseFloat(x.replace(',','.'))).filter(x=>x>0&&x<=300).slice(0,12); if(v.length){ state.settings.timerPresets=v; save(); renderAll(); } }}]); };
   const inp=()=> setTotal((parseInt(mi.value)||0)*60 + clamp(parseInt(si.value)||0,0,59));
   mi.onchange=inp; si.onchange=inp;
   // Nach Neuladen weiterlaufen lassen
@@ -642,7 +660,7 @@ render(b,w){
   const D=w.data; if(D.roles==null) D.roles='Zeitwächter:in, Sprecher:in, Schreiber:in, Material'; D.gnames=D.gnames||[]; D.roleMap=D.roleMap||{}; D.groups=D.groups||[];
   b.innerHTML=`<div class="w-tools"><select class="g-mode"><option value="count">Anzahl Gruppen</option><option value="size">Personen pro Gruppe</option><option value="manual">Selbst einteilen</option></select>
     <input type="number" class="g-n" min="1" max="40" style="width:60px"><button class="btn primary g-go"></button>
-    <label style="font-size:13px"><input type="checkbox" class="g-ro"> Rollen</label>
+    <label style="font-size:13px"><input type="checkbox" class="g-ro"> Rollen</label><button class="btn g-tk" title="Aufgabe pro Gruppe ein-/ausblenden">📝 Aufgaben</button>
     <button class="btn g-sv" title="Einteilung speichern">💾 Speichern</button><button class="btn g-ld" title="Gespeicherte Einteilung laden">📂 Laden</button><button class="btn g-sc" title="Gruppen als Punktetafel öffnen">🏆</button></div>
   <div class="w-tools g-roles"><span style="font-size:12px">Rollen:</span><input type="text" class="g-rl" style="flex:1;min-width:180px" placeholder="Rollen mit Komma trennen"><button class="btn g-rd">🎲 verteilen</button></div>
   <div class="g-set muted"></div><div class="g-grid"></div><div class="muted g-info"></div>`;
@@ -650,21 +668,27 @@ render(b,w){
   let sel=null; // ausgewählter Name (Antippen-Modus)
   const gname=i=>D.gnames[i]||('Gruppe '+(i+1));
   const assigned=()=>new Set(D.groups.flat());
-  function move(name,to){ D.groups=D.groups.map(g=>g.filter(x=>x!==name)); if(to!=='pool' && D.groups[to]) D.groups[to].push(name); sel=null; save(); ui(); }
+  function move(name,to){ D.groups=D.groups.map(g=>g.filter(x=>x!==name)); if(to!=='pool' && D.groups[to]){ D.groups[to].push(name); const c=cls(); if(c.absent.includes(name)){ setAbsent(c,c.absent.filter(a=>a!==name)); updateAtt(); setStatus(`✅ ${name} ist wieder als anwesend markiert`); } } sel=null; save(); ui(); }
   function ui(){
     md.value=D.mode; n.value=D.n; ro.checked=!!D.rolesOn; rl.value=D.roles; $('.g-roles',b).classList.toggle('show',!!D.rolesOn);
     n.style.display=D.mode==='manual'?'none':''; $('.g-go',b).textContent=D.mode==='manual'?'＋ Gruppe':'🔀 Gruppen bilden';
     $('.g-set',b).textContent=D.setName?`📂 ${D.setName}`:''; $('.g-set',b).style.display=D.setName?'':'none';
-    const as=assigned(), pool=cls().students.filter(x=>!as.has(x)&&!cls().absent.includes(x));
-    const li=(x,i)=>`<li><span class="g-nm ${sel===x?'sel':''}" data-n="${esc(x)}">${esc(x)}</span>${D.rolesOn?`<input class="g-role" data-n="${esc(x)}" value="${esc(D.roleMap[x]||'')}" placeholder="Rolle">`:''}<button class="x g-out" data-n="${esc(x)}" title="Aus der Gruppe nehmen">✕</button></li>`;
-    grid.innerHTML=D.groups.map((g,i)=>{ const c=COLORS[i%COLORS.length]; return `<div class="g-card" data-gi="${i}" style="border-color:${c}"><h4 style="background:${c}"><input class="g-hn" data-i="${i}" value="${esc(D.gnames[i]||'')}" placeholder="Gruppe ${i+1}"><small>(${g.length})</small><button class="x g-del" data-i="${i}" title="Gruppe löschen" style="color:#fff">✕</button></h4><ul>${g.map(li).join('')}</ul></div>`; }).join('')
-      + ((pool.length && (D.mode==='manual'||D.groups.length))? `<div class="g-card g-pool" data-gi="pool"><h4>Noch nicht eingeteilt (${pool.length})</h4><div class="g-chips">${pool.map(x=>`<span class="g-nm ${sel===x?'sel':''}" data-n="${esc(x)}">${esc(x)}</span>`).join('')}</div></div>`:'');
+    const C=cls(), as=assigned(), pool=C.students.filter(x=>!as.has(x)&&!C.absent.includes(x)), absPool=C.students.filter(x=>!as.has(x)&&C.absent.includes(x));
+    D.tasks=D.tasks||[]; $('.g-tk',b).classList.toggle('on',!!D.tasksOn);
+    const where=x=>{ const i=D.groups.findIndex(g=>g.includes(x)); return i>=0?gname(i):''; };
+    const addSel=i=>`<select class="g-add" data-i="${i}"><option value="">＋ Name hinzufügen …</option>${C.students.filter(x=>!D.groups[i].includes(x)).map(x=>`<option value="${esc(x)}">${esc(x)}${C.absent.includes(x)?' (fehlt)':''}${where(x)?' – in '+esc(where(x)):''}</option>`).join('')}</select>`;
+    const li=(x,i)=>`<li class="${C.absent.includes(x)?'abs':''}" title="${C.absent.includes(x)?'fehlt heute':''}"><span class="g-nm ${sel===x?'sel':''}" data-n="${esc(x)}">${esc(x)}</span>${D.rolesOn?`<input class="g-role" data-n="${esc(x)}" value="${esc(D.roleMap[x]||'')}" placeholder="Rolle">`:''}<button class="x g-out" data-n="${esc(x)}" title="Aus der Gruppe nehmen">✕</button></li>`;
+    grid.innerHTML=D.groups.map((g,i)=>{ const c=COLORS[i%COLORS.length]; return `<div class="g-card" data-gi="${i}" style="border-color:${c}"><h4 style="background:${c}"><input class="g-hn" data-i="${i}" value="${esc(D.gnames[i]||'')}" placeholder="Gruppe ${i+1}"><small>(${g.length})</small><button class="x g-del" data-i="${i}" title="Gruppe löschen" style="color:#fff">✕</button></h4>${D.tasksOn?`<textarea class="g-task" data-i="${i}" rows="2" placeholder="Aufgabe für diese Gruppe …">${esc(D.tasks[i]||'')}</textarea>`:''}<ul>${g.map(li).join('')}</ul>${addSel(i)}</div>`; }).join('')
+      + (((pool.length||absPool.length) && (D.mode==='manual'||D.groups.length))? `<div class="g-card g-pool" data-gi="pool"><h4>Noch nicht eingeteilt (${pool.length})</h4><div class="g-chips">${pool.map(x=>`<span class="g-nm ${sel===x?'sel':''}" data-n="${esc(x)}">${esc(x)}</span>`).join('')}</div>${absPool.length?`<details class="g-absd"${D.absOpen?' open':''}><summary>Heute als fehlend markiert (${absPool.length})</summary><div class="g-chips">${absPool.map(x=>`<span class="g-nm abs ${sel===x?'sel':''}" data-n="${esc(x)}">${esc(x)}</span>`).join('')}</div></details>`:''}</div>`:'');
     info.innerHTML= !cls().students.length ? 'Noch keine Namen – trage sie unter ⚙ Klassen ein.' : (!D.groups.length ? (D.mode==='manual'?'„＋ Gruppe“ klicken und Namen in die Gruppen ziehen oder antippen.':`${present().length} anwesende SuS – „Gruppen bilden“ klicken.`) : (D.mode==='manual'?'Namen ziehen oder antippen und dann eine Gruppe antippen.':''));
     $$('.g-hn',grid).forEach(x=>{ x.onpointerdown=e=>e.stopPropagation(); x.oninput=()=>{ D.gnames[+x.dataset.i]=x.value.trim(); save(); }; });
     $$('.g-role',grid).forEach(x=>{ x.onpointerdown=e=>e.stopPropagation(); x.oninput=()=>{ D.roleMap[x.dataset.n]=x.value; save(); }; });
     $$('.g-out',grid).forEach(x=>x.onclick=()=>move(x.dataset.n,'pool'));
-    $$('.g-del',grid).forEach(x=>x.onclick=()=>{ const i=+x.dataset.i; D.groups.splice(i,1); D.gnames.splice(i,1); save(); ui(); });
-    $$('.g-card',grid).forEach(card=>card.addEventListener('click',e=>{ if(!sel || e.target.closest('input,button,.g-nm')) return; move(sel,card.dataset.gi==='pool'?'pool':+card.dataset.gi); }));
+    $$('.g-add',grid).forEach(x=>{ x.onpointerdown=e=>e.stopPropagation(); x.onchange=()=>{ if(x.value) move(x.value,+x.dataset.i); }; });
+    $$('.g-task',grid).forEach(x=>{ x.onpointerdown=e=>e.stopPropagation(); x.oninput=()=>{ D.tasks[+x.dataset.i]=x.value; save(); }; });
+    const ad=$('.g-absd',grid); if(ad) ad.ontoggle=()=>{ D.absOpen=ad.open; };
+    $$('.g-del',grid).forEach(x=>x.onclick=()=>{ const i=+x.dataset.i; D.groups.splice(i,1); D.gnames.splice(i,1); (D.tasks||[]).splice(i,1); save(); ui(); });
+    $$('.g-card',grid).forEach(card=>card.addEventListener('click',e=>{ if(!sel || e.target.closest('input,button,select,textarea,summary,.g-nm')) return; move(sel,card.dataset.gi==='pool'?'pool':+card.dataset.gi); }));
     $$('.g-nm',grid).forEach(el=>dragName(el));
     $('.g-sc',b).disabled=!D.groups.length;
   }
@@ -691,12 +715,13 @@ render(b,w){
   n.onchange=()=>{ D.n=Math.max(1,parseInt(n.value)||1); save(); };
   ro.onchange=()=>{ D.rolesOn=ro.checked; if(ro.checked && !Object.keys(D.roleMap).length) giveRoles(); save(); ui(); };
   rl.onchange=()=>{ D.roles=rl.value; save(); };
+  $('.g-tk',b).onclick=()=>{ D.tasksOn=!D.tasksOn; save(); ui(); };
   $('.g-rd',b).onclick=()=>{ D.roles=rl.value; giveRoles(); save(); ui(); };
   $('.g-sc',b).onclick=()=> addWidget('score',{teams:D.groups.map((g,i)=>({name:gname(i),score:0,members:g}))});
   $('.g-sv',b).onclick=()=>{ if(!D.groups.length) return;
     openModal('Einteilung speichern',`<p>Wie heißt diese Einteilung? (z. B. „TdoT-Projektgruppen“ oder „Partner Präsentation“)</p><input type="text" id="gsName" style="width:100%;font-size:16px" value="${esc(D.setName||'')}" placeholder="Name der Einteilung"><p class="muted" style="text-align:left">Gleicher Name = alte Einteilung wird überschrieben.</p>`,
       [{label:'Abbrechen'},{label:'💾 Speichern',primary:true,onClick:()=>{ const nm=$('#gsName').value.trim()||('Einteilung '+new Date().toLocaleDateString('de-AT')); const c=cls(); c.groupSets=c.groupSets||[];
-        const set={id:uid(),name:nm,date:Date.now(),groups:JSON.parse(JSON.stringify(D.groups)),gnames:[...D.gnames],roleMap:{...D.roleMap},rolesOn:!!D.rolesOn};
+        const set={id:uid(),name:nm,date:Date.now(),groups:JSON.parse(JSON.stringify(D.groups)),gnames:[...D.gnames],roleMap:{...D.roleMap},rolesOn:!!D.rolesOn,tasks:[...(D.tasks||[])],tasksOn:!!D.tasksOn};
         const i=c.groupSets.findIndex(s=>s.name.toLowerCase()===nm.toLowerCase()); if(i>=0) c.groupSets[i]=set; else c.groupSets.push(set);
         D.setName=nm; save(); ui(); setStatus('💾 Einteilung „'+nm+'“ gespeichert'); }}]);
     const i=$('#gsName'); i.focus(); i.select(); i.onkeydown=e=>{ if(e.key==='Enter') $('#mFoot .primary').click(); }; };
@@ -704,7 +729,7 @@ render(b,w){
     popMenu(anchor,`<h4>📂 Gespeicherte Einteilungen – ${esc(c.name)}</h4>${S.length?S.map(s=>`<button class="pi" data-id="${s.id}">👥 <span>${esc(s.name)}<br><small style="color:#6b7385">${s.groups.length} Gruppen · ${new Date(s.date).toLocaleDateString('de-AT')}</small></span><b class="x" data-del="${s.id}" title="Löschen">✕</b></button>`).join(''):'<p class="muted" style="padding:6px 10px;text-align:left">Noch keine gespeicherten Einteilungen. Gruppen bilden und auf 💾 Speichern klicken.</p>'}`,
       p=>$$('[data-id]',p).forEach(x=>x.onclick=ev=>{ const del=ev.target.closest('[data-del]'); if(del){ c.groupSets=c.groupSets.filter(s=>s.id!==del.dataset.del); save(); closePop(); return; }
         const s=S.find(y=>y.id===x.dataset.id); closePop(); if(!s) return; const names=new Set(c.students);
-        D.groups=s.groups.map(g=>g.filter(nm=>names.has(nm))); D.gnames=[...(s.gnames||[])]; D.roleMap={...(s.roleMap||{})}; D.rolesOn=!!s.rolesOn; D.setName=s.name; save(); ui(); })); };
+        D.groups=s.groups.map(g=>g.filter(nm=>names.has(nm))); D.gnames=[...(s.gnames||[])]; D.roleMap={...(s.roleMap||{})}; D.rolesOn=!!s.rolesOn; D.tasks=[...(s.tasks||[])]; D.tasksOn=!!s.tasksOn; D.setName=s.name; save(); ui(); })); };
   ui();
 }},
 
@@ -778,7 +803,7 @@ render(b,w){
   <div class="tx-tools">
     <button class="btn" data-c="bold" title="Fett (Strg+B)"><b>B</b></button><button class="btn" data-c="italic" title="Kursiv (Strg+I)"><i>I</i></button><button class="btn" data-c="underline" title="Unterstrichen (Strg+U)"><u>U</u></button>
     <button class="btn" data-c="insertUnorderedList" title="Aufzählung">• Liste</button><button class="btn" data-c="insertOrderedList" title="Nummerierte Liste">1. Liste</button>
-    <button class="btn t-hl" title="Markieren (gelb)">🖍</button><button class="btn t-m" title="Schrift kleiner">A−</button><button class="btn t-p" title="Schrift größer">A+</button>
+    <button class="btn t-hl" title="Markieren (gelb)">🖍</button><button class="btn t-col" title="Schriftfarbe"><b style="border-bottom:3px solid #e5484d">A</b></button><button class="btn" data-c="justifyLeft" title="Linksbündig"><svg width="16" height="14" viewBox="0 0 16 14"><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 2h14M1 7h9M1 12h12"/></g></svg></button><button class="btn" data-c="justifyCenter" title="Zentriert"><svg width="16" height="14" viewBox="0 0 16 14"><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 2h14M4 7h8M2 12h12"/></g></svg></button><button class="btn" data-c="justifyRight" title="Rechtsbündig"><svg width="16" height="14" viewBox="0 0 16 14"><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 2h14M6 7h9M3 12h12"/></g></svg></button><button class="btn t-m" title="Schrift kleiner">A−</button><button class="btn t-p" title="Schrift größer">A+</button>
     ${BG.map(c=>`<button class="sw" data-bg="${c}" title="Zettelfarbe" style="background:${c==='transparent'?'repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0/10px 10px':c}"></button>`).join('')}
   </div>`;
   const tx=$('.tx',b);
@@ -788,7 +813,13 @@ render(b,w){
   const store=()=>{ w.data.html=cleanHTML(tx.innerHTML); save(); };
   tx.addEventListener('input',store);
   tx.addEventListener('paste',e=>{ e.preventDefault(); const t=(e.clipboardData||window.clipboardData).getData('text/plain'); document.execCommand('insertText',false,t); });
-  $$('[data-c]',b).forEach(x=>{ x.onmousedown=e=>e.preventDefault(); x.onclick=()=>{ tx.focus(); document.execCommand(x.dataset.c,false,null); store(); }; });
+  $$('[data-c]',b).forEach(x=>{ x.onmousedown=e=>e.preventDefault(); x.onclick=()=>{ tx.focus(); const css=/^justify/.test(x.dataset.c); if(css) document.execCommand('styleWithCSS',false,true); document.execCommand(x.dataset.c,false,null); if(css) document.execCommand('styleWithCSS',false,false); store(); }; });
+  const colB=$('.t-col',b); colB.onmousedown=e=>e.preventDefault();
+  colB.onclick=()=>{ const sel=window.getSelection(); const rng=sel.rangeCount?sel.getRangeAt(0).cloneRange():null;
+    const COLS=[['Standard','inherit'],['Rot','#d93036'],['Blau','#2f6fe0'],['Grün','#1f8a4c'],['Orange','#e07b00'],['Lila','#7a4fd0'],['Grau','#6b7385']];
+    popMenu(colB,`<h4>Schriftfarbe</h4>${COLS.map(([n,c])=>`<button class="pi" data-col="${c}"><b style="display:inline-block;width:18px;height:18px;border-radius:50%;background:${c==='inherit'?'#1d2330':c}"></b><span>${n}</span></button>`).join('')}<p class="muted" style="padding:4px 10px;text-align:left">Vorher den Text markieren.</p>`,
+      pp=>$$('[data-col]',pp).forEach(x=>{ x.onmousedown=e=>e.preventDefault(); x.onclick=()=>{ closePop(); tx.focus(); if(rng){ sel.removeAllRanges(); sel.addRange(rng); }
+        document.execCommand('styleWithCSS',false,true); if(x.dataset.col==='inherit') document.execCommand('removeFormat',false,null); else document.execCommand('foreColor',false,x.dataset.col); document.execCommand('styleWithCSS',false,false); store(); }; })); };
   const hl=$('.t-hl',b); hl.onmousedown=e=>e.preventDefault();
   hl.onclick=()=>{ tx.focus(); const cur=document.queryCommandValue('hiliteColor'); const on=/255,\s*224,\s*102|ffe066/i.test(cur); document.execCommand('styleWithCSS',false,true); document.execCommand('hiliteColor',false,on?'transparent':'#ffe066'); document.execCommand('styleWithCSS',false,false); store(); };
   $('.t-m',b).onclick=()=>{ w.data.size=Math.max(12,w.data.size-4); ui(); save(); };
@@ -1223,7 +1254,7 @@ async function updateClassSelect(){ const s=$('#classSelect'), c=cls();
   v.value=c.view;
   const lg=$('#clsLogo'); const u=c.logo? await libURL(c.logo) : null; if(u){ lg.src=u; lg.style.display='block'; } else lg.style.display='none'; }
 function updateAtt(){ const c=cls(); const t=c.students.length; $('#attLbl').textContent= t? `${present().length}/${t} da` : 'Anwesenheit'; }
-function switchClass(id){ if(!state.classes[id]) return; state.current=id; seatUndo=null; selSeat=null; renderAll(); save(); showBirthdayBanner(); }
+function switchClass(id){ if(!state.classes[id]) return; state.current=id; checkAttReset(); seatUndo=null; selSeat=null; renderAll(); save(); showBirthdayBanner(); }
 
 /* ================= Modal ================= */
 function openModal(title, body, buttons=[{label:'Fertig',primary:true}], onClose){
@@ -1283,14 +1314,14 @@ function openAttendance(){
   const c=cls(), box=document.createElement('div');
   function draw(){
     if(!c.students.length){ box.innerHTML='<p>In dieser Klasse sind noch keine Namen eingetragen.</p>'; return; }
-    box.innerHTML=`<p class="muted" style="text-align:left">Antippen = fehlt heute. Fehlende werden beim Zufallsgenerator und bei den Gruppen nicht berücksichtigt.</p>
+    box.innerHTML=`<p class="muted" style="text-align:left">Antippen = fehlt. Fehlende werden beim Zufallsgenerator, bei den Gruppen und beim Sitzplan nicht berücksichtigt. Nach der Stunde (laut Stundenplan) bzw. am nächsten Tag sind automatisch wieder alle da.</p>
       <div class="att">${c.students.map(n=>`<button class="${c.absent.includes(n)?'abs':''}">${esc(n)}</button>`).join('')}</div>
       <p><b>${c.students.length-c.absent.length}</b> von ${c.students.length} anwesend</p>`;
-    $$('.att button',box).forEach((x,i)=>x.onclick=()=>{ const n=c.students[i]; c.absent= c.absent.includes(n)? c.absent.filter(a=>a!==n) : [...c.absent,n]; save(); draw(); });
+    $$('.att button',box).forEach((x,i)=>x.onclick=()=>{ const n=c.students[i]; setAbsent(c, c.absent.includes(n)? c.absent.filter(a=>a!==n) : [...c.absent,n]); save(); draw(); });
   }
   draw();
   openModal(`Anwesenheit – ${c.name}`, box, [
-    {label:'Alle anwesend',onClick:()=>{ c.absent=[]; save(); draw(); return false; }},
+    {label:'Alle anwesend',onClick:()=>{ setAbsent(c,[]); save(); draw(); return false; }},
     {label:'⚙ Namen bearbeiten',onClick:()=>{ setTimeout(openClasses,0); }},
     {label:'Fertig',primary:true}], ()=>renderAll());
 }
@@ -1779,11 +1810,13 @@ const ser=()=>JSON.stringify(state,(k,v)=> (k==='widgets'&&Array.isArray(v)) ? v
 function emitTimer(ph){ window.dispatchEvent(new CustomEvent('kt-timer',{detail:ph})); if(ph==='end' && MP.fadeOnEnd && MP.playing()) MP.fade(4); }
 function cleanHTML(h){
   const d=document.createElement('div'); d.innerHTML=h||'';
-  const OK={B:1,STRONG:1,I:1,EM:1,U:1,UL:1,OL:1,LI:1,BR:1,DIV:1,P:1,SPAN:1,MARK:1};
+  const OK={B:1,STRONG:1,I:1,EM:1,U:1,UL:1,OL:1,LI:1,BR:1,DIV:1,P:1,SPAN:1,MARK:1,FONT:1};
   (function walk(n){ for(const ch of [...n.childNodes]){
     if(ch.nodeType===1){ if(!OK[ch.tagName]){ ch.replaceWith(...ch.childNodes); walk(n); return; }
-      const bgc=ch.style&&ch.style.backgroundColor; for(const a of [...ch.attributes]) ch.removeAttribute(a.name);
+      const bgc=ch.style&&ch.style.backgroundColor, al=ch.style&&ch.style.textAlign, col=(ch.style&&ch.style.color)||(ch.tagName==='FONT'&&ch.getAttribute('color'));
+      for(const a of [...ch.attributes]) ch.removeAttribute(a.name);
       if(bgc && bgc!=='transparent' && bgc!=='rgba(0, 0, 0, 0)') ch.className='hl';
+      const st=[]; if(al && /^(left|center|right|start|end)$/.test(al)) st.push('text-align:'+al); if(col && /^(#[0-9a-f]{3,8}|rgb\([\d, ]+\))$/i.test(col)) st.push('color:'+col); if(st.length) ch.setAttribute('style',st.join(';'));
       walk(ch); }
     else if(ch.nodeType!==3) ch.remove(); } })(d);
   return d.innerHTML;
@@ -1987,6 +2020,7 @@ document.addEventListener('paste',async e=>{
 function openMenu(anchor){
   popMenu(anchor,`<button class="pi" data-m="save">💾 <span>Speichern, Export und Import</span></button>
     <button class="pi" data-m="tt">🗓 <span>Stundenplan und Automatik</span></button>
+    <button class="pi" data-m="end">🏁 <span>Stunde beenden</span></button>
     <button class="pi" data-m="greet">👋 <span>Begrüßung jetzt zeigen</span></button>
     <button class="pi" data-m="goal">🎯 <span>Stundenziel und Do-Now</span></button>
     <button class="pi" data-m="dock">✎ <span>Werkzeugleiste anpassen</span></button>
@@ -1995,7 +2029,7 @@ function openMenu(anchor){
     <button class="pi" data-m="terms">📚 <span>Begriffe des Tages</span></button>
     <button class="pi" data-m="moves">▶️ <span>Videos für die Bewegungspause</span></button>
     <button class="pi" data-m="clear">🧹 <span>Tafel leeren</span></button>`,
-  p=>$$('[data-m]',p).forEach(b=>b.onclick=()=>{ closePop(); ({save:openSave,tt:openTimetable,greet:()=>showGreeting(true),goal:()=>openGoalEdit(),dock:openDockEdit,snd:openSounds,lib:()=>openLibrary(null),terms:()=>openTerms(()=>renderAll()),moves:()=>openMoveLinks(),
+  p=>$$('[data-m]',p).forEach(b=>b.onclick=()=>{ closePop(); ({save:openSave,tt:openTimetable,end:()=>showCleanup(0,true),greet:()=>showGreeting(true),goal:()=>openGoalEdit(),dock:openDockEdit,snd:openSounds,lib:()=>openLibrary(null),terms:()=>openTerms(()=>renderAll()),moves:()=>openMoveLinks(),
     clear:()=>openModal('Tafel leeren?',`<p>Alle Werkzeuge der aktuellen Ansicht von <b>${esc(cls().name)}</b> entfernen? Namensliste, Sitzplan und andere Ansichten bleiben erhalten.</p>`,[{label:'Abbrechen'},{label:'Leeren',danger:true,onClick:()=>{ clearLive(); cls().widgets=[]; updateEmpty(); save(); }}])})[b.dataset.m](); }));
 }
 
@@ -2023,6 +2057,7 @@ const seen=k=>{ try{ const o=JSON.parse(localStorage.getItem('kt_seen')||'{}'); 
 const markSeen=k=>{ try{ const o=JSON.parse(localStorage.getItem('kt_seen')||'{}'); const today=new Date().toDateString(); for(const x of Object.keys(o)) if(!x.includes(today)) delete o[x]; o[k]=1; localStorage.setItem('kt_seen',JSON.stringify(o)); }catch(e){} };
 let lastLessonKey=null;
 function lessonTick(){
+  checkAttReset();
   const pill=$('#lessonPill');
   if(!ttHas()){ pill.style.display='none'; return; }
   const L=lessonInfo(), T=state.timetable;
@@ -2072,15 +2107,16 @@ function openGoalEdit(after){ const c=cls();
   openModal(`Stundenziel und Do-Now – ${c.name}`,`<label style="font-weight:600;font-size:13px">🎯 Stundenziel (leer = wird nicht angezeigt)<textarea id="geG" style="width:100%;min-height:60px;margin-top:4px;font-weight:400">${esc(c.goal||'')}</textarea></label>
     <label style="font-weight:600;font-size:13px;display:block;margin-top:10px">✏️ Do-Now – Einstiegsaufgabe (leer = wird nicht angezeigt)<textarea id="geD" style="width:100%;min-height:80px;margin-top:4px;font-weight:400">${esc(c.doNow||'')}</textarea></label>`,
     [{label:'Abbrechen'},{label:'Speichern',primary:true,onClick:()=>{ c.goal=$('#geG').value.trim(); c.doNow=$('#geD').value.trim(); save(); after&&setTimeout(after,0); }}]); }
-function showCleanup(left){
+function endLesson(){ const c=cls(); setAbsent(c,[]); c.widgets.filter(w=>w.tmp).forEach(w=>removeWidget(w.id)); const L=lessonInfo(); if(L&&!L.pause) markSeen('r'+L.key); closeOv(); save(); renderAll(); setStatus('🏁 Stunde beendet – Anwesenheit zurückgesetzt'); }
+function showCleanup(left,manual){
   closeOv(); if(state.timetable.remindGong!==false) playSound(state.settings.sndRemind||'dreiklang');
   const items=(state.timetable.cleanup||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
   const ov=document.createElement('div'); ov.className='ov'; ov.id='ov';
-  ov.innerHTML=`<div class="ov-card"><h1>🧹 Gleich ist Stundenende</h1><p class="ov-sub">noch ${left} Minuten – bitte aufräumen:</p>
-    <ul class="ov-list">${items.map(x=>`<li><span style="font-size:28px">⬜</span>${esc(x)}</li>`).join('')}</ul><div class="ov-foot"><button class="btn primary">Fertig ✓</button></div></div>`;
-  document.body.appendChild(ov);
+  ov.innerHTML=`<div class="ov-card"><h1>${manual?'🏁 Stunde beenden':'🧹 Gleich ist Stundenende'}</h1><p class="ov-sub">${manual?'Bitte aufräumen:':`noch ${left} Minuten – bitte aufräumen:`}</p>
+    <ul class="ov-list">${items.map(x=>`<li><span style="font-size:28px">⬜</span>${esc(x)}</li>`).join('')}</ul><div class="ov-foot"><button class="btn ov-ok">${manual?'Abbrechen':'Später'}</button><button class="btn primary ov-end" title="Anwesenheit zurücksetzen und Screenshots schließen">🏁 Stunde beenden</button></div></div>`;
+  document.body.appendChild(ov); $('.ov-end',ov).onclick=endLesson;
   $$('.ov-list li',ov).forEach(li=>li.onclick=()=>{ li.classList.toggle('done'); li.firstChild.textContent=li.classList.contains('done')?'✅':'⬜'; });
-  $('.ov-foot .btn',ov).onclick=closeOv;
+  $('.ov-ok',ov).onclick=closeOv;
 }
 function openTimetable(){
   const T=state.timetable, box=document.createElement('div');
