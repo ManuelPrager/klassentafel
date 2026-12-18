@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#21453b">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Klassentafel</title>
 <style>
 :root{--accent:#3b6cf6;--accent-soft:#e6edff;--accent-ink:#2747b8;--text:#1d2330;--top:70px;
@@ -2184,6 +2188,7 @@ $('#syncBtn').onclick=()=>{ if(sync.state==='perm') reconnect(); else if(sync.st
 renderAll();
 showBirthdayBanner();
 initSync().then(()=>lessonTick());
+if('serviceWorker' in navigator && location.protocol==='https:' ){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
 </script>
 </body>
 </html>
