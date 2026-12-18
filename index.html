@@ -315,6 +315,30 @@ body[data-theme="D"] .btn,body[data-theme="D"] .tb-btn{border-radius:14px}
 .bday-banner{position:fixed;top:72px;left:50%;transform:translateX(-50%);z-index:8600;background:linear-gradient(90deg,#ff9a8b,#f6d365);color:#3a1d00;font-weight:700;font-size:20px;padding:10px 22px;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.2);cursor:pointer}
 
 /* Neue Werkzeuge */
+.lk-body{flex:1;min-height:0;overflow:auto;columns:200px;column-gap:14px}
+.lk-body .lk-cat{break-inside:avoid;display:inline-block;width:100%}
+.lk-body .lk-grid{grid-template-columns:1fr}
+.lk-cat{margin-bottom:10px}
+.lk-ch{font-weight:700;font-size:13px;color:var(--muted);margin:2px 2px 6px}
+.lk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.lk-tile{position:relative;display:flex;align-items:center;min-height:54px;padding:10px 12px;border-radius:12px;background:var(--btn);border:1px solid var(--btn-border);cursor:pointer;font-weight:600;font-size:14px;color:var(--btn-text);transition:transform .12s,background .15s}
+.lk-tile:hover{background:var(--btn-hover);transform:translateY(-1px)}
+.lk-ti{flex:1;word-break:break-word;padding-right:44px}
+.lk-act{position:absolute;right:6px;top:6px;display:flex;gap:2px}
+.lk-act b{font-size:14px;padding:2px 3px;border-radius:6px;opacity:.65;font-weight:400}
+.lk-act b:hover{opacity:1;background:var(--soft)}
+.lk-pop{max-height:55vh;overflow:auto;min-width:300px;--btn:#fff;--btn-border:#e3e7ee;--btn-hover:#f1f4f9;--btn-text:#1d2330;--muted:#6b7385;--soft:#eef1f6}
+.lk-pop .lk-grid{grid-template-columns:repeat(2,minmax(130px,1fr))}
+.lk-ed,.lk-cats{display:flex;flex-direction:column;gap:6px}
+.lk-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.lk-row input{flex:1;min-width:120px}
+.jc-card{display:grid;grid-template-columns:1fr auto;gap:24px;align-items:center;width:min(1000px,94vw)}
+.jc-t{font-size:22px;font-weight:700;color:var(--muted);margin-bottom:14px}
+.jc-h{font-size:22px;color:var(--muted);margin-top:10px}
+.jc-u{font-size:clamp(34px,5vw,64px);font-weight:800;word-break:break-all;line-height:1.1}
+.jc-c{font-size:clamp(44px,7vw,96px);font-weight:800;letter-spacing:.06em;font-variant-numeric:tabular-nums;color:var(--accent)}
+.jc-q canvas{width:min(34vh,320px);height:auto;border-radius:14px;display:block}
+@media(max-width:760px){.jc-card{grid-template-columns:1fr}}
 .qr-box{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
 .qr-box canvas{max-width:100%;max-height:100%;image-rendering:pixelated;background:#fff;border-radius:10px;padding:8px}
 .qr-lbl{font-weight:700;font-size:min(9cqh,7cqw);text-align:center;word-break:break-word}
@@ -438,6 +462,7 @@ body.seatmode #dock,body.seatmode #dockShow,body.seatmode .boardonly{display:non
   <span id="status"></span>
   <span class="lesson-pill" id="lessonPill" title="Klicken für die große Anzeige"></span>
   <button class="tb-btn sync" id="syncBtn"></button>
+  <button class="tb-btn" id="btnLinks" title="Links öffnen">🔗 <span class="lbl">Links</span></button>
   <button class="tb-btn" id="btnGong" title="Ruhe-Glocke abspielen (Rechtsklick: Ton wählen)">🔔</button>
   <button class="tb-btn boardonly" id="btnBg" title="Design und Hintergrund">🎨 <span class="lbl">Design</span></button>
   <button class="tb-btn" id="btnMenu" title="Weitere Funktionen">☰ <span class="lbl">Menü</span></button>
@@ -496,7 +521,7 @@ function load(){
 function normalize(s){
   s.savedAt=s.savedAt||0; s.seatFlip=!!s.seatFlip;
   s.room=s.room||{cols:10,rows:8,cells:{}}; s.room.cells=s.room.cells||{}; s.room.cols=s.room.cols||10; s.room.rows=s.room.rows||8;
-  s.library=s.library||[]; s.templates=s.templates||[]; if(!Array.isArray(s.terms)) s.terms=TERMS_DEFAULT.map(x=>({...x}));
+  s.library=s.library||[]; if(s.links && !Array.isArray(s.links.items)) s.links.items=[]; s.templates=s.templates||[]; if(!Array.isArray(s.terms)) s.terms=TERMS_DEFAULT.map(x=>({...x}));
   s.settings=Object.assign({theme:'A',rotateMin:10,screenshotSave:'never',moveLinks:[]},s.settings||{});
   s.timetable=Object.assign({slots:[['8:00','8:50'],['8:55','9:45'],['10:00','10:50'],['10:55','11:45'],['11:50','12:40'],['12:45','13:35'],['13:40','14:30'],['14:35','15:25']].map(([a,b])=>({s:a.padStart(5,'0'),e:b.padStart(5,'0')})),grid:{},autoSwitch:true,greet:true,term:true,remind:5,remindGong:true,cleanup:'Laptop herunterfahren und zuklappen\nLadekabel einstecken\nArbeitsplatz aufräumen\nSessel einschieben'},s.timetable||{});
   for(const c of Object.values(s.classes)){ c.students=c.students||[]; c.absent=c.absent||[]; c.widgets=(c.widgets||[]).filter(w=>W[w.type]); c.bg=c.bg||'chalk'; c.seats=c.seats||{}; c.fixed=c.fixed||[];
@@ -952,6 +977,17 @@ render(b,w,el){
   ui();
 }},
 
+/* ---------- Links ---------- */
+links:{icon:'🔗',title:'Links',w:620,h:420,minW:280,minH:200,init:()=>({cat:''}),
+render(b,w,el){
+  b.innerHTML=`<div class="w-tools"><select class="lk-f"></select><button class="btn lk-m">✎ Links verwalten</button></div><div class="lk-body"></div>`;
+  function draw(){ const D=linkData(); const f=$('.lk-f',b); f.innerHTML='<option value="">Alle Kategorien</option>'+D.cats.map(c=>`<option value="${c.id}" ${c.id===w.data.cat?'selected':''}>${c.icon} ${esc(c.name)}</option>`).join('');
+    const body=$('.lk-body',b); body.innerHTML=linksHTML(w.data.cat); bindLinks(body); }
+  $('.lk-f',b).onchange=e=>{ w.data.cat=e.target.value; save(); draw(); };
+  $('.lk-m',b).onclick=()=>openLinkEdit();
+  el._links=draw; draw();
+}},
+
 /* ---------- QR-Code ---------- */
 qr:{icon:'🔳',title:'QR-Code',w:380,h:460,minW:220,minH:260,init:()=>({text:'',label:''}),
 render(b,w){
@@ -1099,8 +1135,8 @@ render(b,w,el){
   return ()=>{ stop(); if(vurl) URL.revokeObjectURL(vurl); };
 }},
 };
-const DOCK_ORDER = ['timer','stopwatch','clock','countdown','random','groups','score','dice','light','symbol','text','checklist','poll','wordcloud','term','qr','image','draw','noise','music','move'];
-const DOCK_LABEL = {timer:'Timer',stopwatch:'Stoppuhr',clock:'Uhr',random:'Zufall',groups:'Gruppen',score:'Punkte',dice:'Würfel',light:'Ampel',symbol:'Arbeitsform',text:'Text',checklist:'Checkliste',poll:'Abstimmung',noise:'Lautstärke',draw:'Zeichnen',image:'Bild',qr:'QR-Code',countdown:'Countdown',wordcloud:'Wortwolke',term:'Begriff',music:'Musik',move:'Bewegung'};
+const DOCK_ORDER = ['timer','stopwatch','clock','countdown','random','groups','score','dice','light','symbol','text','checklist','poll','wordcloud','term','qr','links','image','draw','noise','music','move'];
+const DOCK_LABEL = {timer:'Timer',stopwatch:'Stoppuhr',clock:'Uhr',random:'Zufall',groups:'Gruppen',score:'Punkte',dice:'Würfel',light:'Ampel',symbol:'Arbeitsform',text:'Text',checklist:'Checkliste',poll:'Abstimmung',noise:'Lautstärke',draw:'Zeichnen',image:'Bild',qr:'QR-Code',links:'Links',countdown:'Countdown',wordcloud:'Wortwolke',term:'Begriff',music:'Musik',move:'Bewegung'};
 
 /* ================= Hintergründe & Design ================= */
 const svgURI=s=>"url('data:image/svg+xml,"+encodeURIComponent(s).replace(/'/g,'%27')+"')";
@@ -1180,7 +1216,7 @@ setInterval(async()=>{ if(cls().bg!=='rotate') return; const m=state.settings.ro
 
 /* ================= Tafel-Logik ================= */
 let live = {}; let zTop = 1;
-const WCOL={timer:['#f0997b','#fdeee8'],stopwatch:['#f0997b','#fdeee8'],clock:['#85b7eb','#eaf3fc'],countdown:['#85b7eb','#eaf3fc'],random:['#afa9ec','#f1f0fd'],groups:['#5dcaa5','#e6f6f0'],score:['#fac775','#fdf3e2'],dice:['#afa9ec','#f1f0fd'],light:['#97c459','#eef6e4'],symbol:['#ed93b1','#fcecf2'],text:['#fac775','#fdf3e2'],checklist:['#5dcaa5','#e6f6f0'],poll:['#85b7eb','#eaf3fc'],wordcloud:['#ed93b1','#fcecf2'],term:['#fac775','#fdf3e2'],qr:['#b3b3b3','#f2f2f2'],image:['#b3b3b3','#f2f2f2'],draw:['#afa9ec','#f1f0fd'],noise:['#f0997b','#fdeee8'],music:['#ed93b1','#fcecf2'],move:['#97c459','#eef6e4']};
+const WCOL={timer:['#f0997b','#fdeee8'],stopwatch:['#f0997b','#fdeee8'],clock:['#85b7eb','#eaf3fc'],countdown:['#85b7eb','#eaf3fc'],random:['#afa9ec','#f1f0fd'],groups:['#5dcaa5','#e6f6f0'],score:['#fac775','#fdf3e2'],dice:['#afa9ec','#f1f0fd'],light:['#97c459','#eef6e4'],symbol:['#ed93b1','#fcecf2'],text:['#fac775','#fdf3e2'],checklist:['#5dcaa5','#e6f6f0'],poll:['#85b7eb','#eaf3fc'],wordcloud:['#ed93b1','#fcecf2'],term:['#fac775','#fdf3e2'],qr:['#b3b3b3','#f2f2f2'],links:['#85b7eb','#eaf3fc'],image:['#b3b3b3','#f2f2f2'],draw:['#afa9ec','#f1f0fd'],noise:['#f0997b','#fdeee8'],music:['#ed93b1','#fcecf2'],move:['#97c459','#eef6e4']};
 function place(el,w){ const bw=board.clientWidth, bh=board.clientHeight;
   const ww=Math.min(w.w,bw-10); el.style.width=ww+'px'; el.style.height=Math.min(w.h,bh-TOP-10)+'px';
   el.style.left=clamp(w.x*bw,0,bw-80)+'px'; el.style.top=clamp(w.y*bh,TOP,bh-50)+'px'; el.style.zIndex=w.z||1; }
@@ -2202,6 +2238,49 @@ function qrMatrix(text){
   return M;
 }
 
+/* ================= Links ================= */
+const LINK_CATS=[['menti','Mentimeter','📊','https://www.menti.com'],['genially','Genially','✨',''],['kahoot','Kahoot!','🎮','https://kahoot.it'],['oncoo','Oncoo','🗂️','https://www.oncoo.de'],['wordwall','Wordwall','🎡',''],['video','Videos','▶️',''],['uebung','Übungen','📝',''],['sonst','Sonstiges','🔗','']];
+function linkData(){ if(!state.links) state.links={cats:LINK_CATS.map(([id,name,icon,join])=>({id,name,icon,join})),items:[]}; return state.links; }
+const linkCat=id=>linkData().cats.find(c=>c.id===id)||{name:'Sonstiges',icon:'🔗',join:''};
+function openURL(u){ if(!u) return; if(!/^https?:\/\//i.test(u)) u='https://'+u; window.open(u,'_blank','noopener'); }
+async function copyText(t){ try{ await navigator.clipboard.writeText(t); }catch(e){ const a=document.createElement('textarea'); a.value=t; document.body.appendChild(a); a.select(); try{ document.execCommand('copy'); }catch(er){} a.remove(); } setStatus('📋 Link kopiert'); }
+function qrCanvas(text,px){ const m=qrMatrix(text); if(!m) return null; const n=m.length,q=3,sc=Math.max(3,Math.floor(px/(n+2*q))); const cv=document.createElement('canvas'); cv.width=cv.height=(n+2*q)*sc; const g=cv.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,cv.width,cv.height); g.fillStyle='#000'; for(let y=0;y<n;y++) for(let x=0;x<n;x++) if(m[y][x]) g.fillRect((x+q)*sc,(y+q)*sc,sc,sc); return cv; }
+function showJoinCard(it){
+  closeOv(); const c=linkCat(it.cat), join=(it.join||c.join||it.url||'').trim(), code=(it.code||'').trim();
+  const shown=join.replace(/^https?:\/\/(www\.)?/i,'').replace(/\/$/,'');
+  const ov=document.createElement('div'); ov.className='ov'; ov.id='ov';
+  ov.innerHTML=`<div class="ov-card jc-card"><div class="jc-l"><div class="jc-t">${c.icon} ${esc(it.title||c.name)}</div><div class="jc-h">Geht auf</div><div class="jc-u">${esc(shown)}</div>${code?`<div class="jc-h">und gebt diesen Code ein</div><div class="jc-c">${esc(code)}</div>`:''}</div><div class="jc-q"></div>
+    <div class="ov-foot" style="grid-column:1/-1"><button class="btn jc-cp">📋 Link kopieren</button><button class="btn jc-op">↗ ${esc(it.title||'Link')} öffnen</button><button class="btn primary jc-x">Schließen</button></div></div>`;
+  document.body.appendChild(ov);
+  const cv=qrCanvas(/^https?:/i.test(join)?join:'https://'+join, 520); if(cv) $('.jc-q',ov).appendChild(cv);
+  $('.jc-x',ov).onclick=closeOv; $('.jc-cp',ov).onclick=()=>copyText(it.url||join); $('.jc-op',ov).onclick=()=>openURL(it.url); ov.onclick=e=>{ if(e.target===ov) closeOv(); };
+}
+function linksHTML(filter){ const D=linkData(); const cats=D.cats.filter(c=>!filter||c.id===filter);
+  const parts=cats.map(c=>{ const its=D.items.filter(i=>i.cat===c.id); if(!its.length) return '';
+    return `<div class="lk-cat"><div class="lk-ch">${c.icon} ${esc(c.name)}</div><div class="lk-grid">${its.map(i=>`<div class="lk-tile" data-id="${i.id}" title="${esc(i.url)}"><span class="lk-ti">${esc(i.title||i.url)}</span><span class="lk-act"><b data-a="card" title="Einstiegskarte mit Code und QR-Code">🔳</b><b data-a="copy" title="Link kopieren">📋</b></span></div>`).join('')}</div></div>`; }).join('');
+  return parts || '<p class="muted" style="padding:8px">Noch keine Links. Auf „✎ Links verwalten“ klicken und Links eintragen.</p>'; }
+function bindLinks(root,after){ $$('.lk-tile',root).forEach(t=>t.onclick=e=>{ const it=linkData().items.find(x=>x.id===t.dataset.id); if(!it) return; const a=e.target.closest('[data-a]'); after&&after();
+  if(a&&a.dataset.a==='card') showJoinCard(it); else if(a&&a.dataset.a==='copy') copyText(it.url); else openURL(it.url); }); }
+function openLinksPop(anchor){ popMenu(anchor,`<div class="lk-pop">${linksHTML()}</div><button class="pi lk-man">✎ <span>Links verwalten</span></button>`,p=>{ bindLinks(p,closePop); $('.lk-man',p).onclick=()=>{ closePop(); openLinkEdit(); }; }); }
+function openLinkEdit(after){
+  const D=linkData(), box=document.createElement('div');
+  const catSel=(v)=>`<select data-f="cat">${D.cats.map(c=>`<option value="${c.id}" ${c.id===v?'selected':''}>${c.icon} ${esc(c.name)}</option>`).join('')}</select>`;
+  function draw(){
+    box.innerHTML=`<p style="margin-top:0">Links gelten für <b>alle Klassen</b>. <b>Einstiegsadresse</b> und <b>Code</b> sind nur für Tools nötig, bei denen die SuS einen Code eingeben (z. B. menti.com + Code, kahoot.it + PIN). Ohne Einstiegsadresse wird die Standardadresse der Kategorie verwendet.</p>
+      <div class="lk-ed">${D.items.length?D.items.map((i,n)=>`<div class="lk-row" data-n="${n}">${catSel(i.cat)}<input data-f="title" placeholder="Titel, z. B. Umfrage Cloud" value="${esc(i.title||'')}"><input data-f="url" placeholder="Link (https://…)" value="${esc(i.url||'')}"><input data-f="join" placeholder="Einstiegsadresse (optional)" value="${esc(i.join||'')}"><input data-f="code" placeholder="Code (optional)" value="${esc(i.code||'')}" style="width:110px"><button class="btn" data-up="${n}" title="nach oben" ${n?'':'disabled'}>▲</button><button class="x" data-del="${n}" title="Löschen">✕</button></div>`).join(''):'<p class="muted">Noch keine Links.</p>'}</div>
+      <div class="w-tools left" style="margin-top:10px"><button class="btn primary lk-add">＋ Link</button></div>
+      <details style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">Kategorien bearbeiten</summary><div class="lk-cats">${D.cats.map((c,n)=>`<div class="lk-row"><input data-ci="${n}" data-cf="icon" value="${esc(c.icon)}" style="width:52px;text-align:center"><input data-ci="${n}" data-cf="name" value="${esc(c.name)}"><input data-ci="${n}" data-cf="join" value="${esc(c.join||'')}" placeholder="Standard-Einstiegsadresse (optional)"><button class="x" data-cdel="${n}" title="Kategorie löschen" ${D.items.some(i=>i.cat===c.id)?'disabled':''}>✕</button></div>`).join('')}</div><button class="btn lk-cadd" style="margin-top:6px">＋ Kategorie</button></details>`;
+    $$('.lk-ed .lk-row',box).forEach(r=>{ const it=D.items[+r.dataset.n]; $$('[data-f]',r).forEach(x=>{ x.oninput=x.onchange=()=>{ it[x.dataset.f]=x.value.trim(); save(); }; }); });
+    $$('[data-del]',box).forEach(b=>b.onclick=()=>{ D.items.splice(+b.dataset.del,1); save(); draw(); });
+    $$('[data-up]',box).forEach(b=>b.onclick=()=>{ const n=+b.dataset.up; [D.items[n-1],D.items[n]]=[D.items[n],D.items[n-1]]; save(); draw(); });
+    $('.lk-add',box).onclick=()=>{ D.items.push({id:uid(),cat:D.cats[0]?D.cats[0].id:'sonst',title:'',url:''}); save(); draw(); const r=$$('.lk-ed .lk-row',box).pop(); if(r) $('[data-f=title]',r).focus(); };
+    $$('[data-ci]',box).forEach(x=>x.oninput=()=>{ D.cats[+x.dataset.ci][x.dataset.cf]=x.value; save(); });
+    $$('[data-cdel]',box).forEach(b=>b.onclick=()=>{ D.cats.splice(+b.dataset.cdel,1); save(); draw(); });
+    $('.lk-cadd',box).onclick=()=>{ D.cats.push({id:'c'+uid(),name:'Neue Kategorie',icon:'🔗',join:''}); save(); draw(); $('details',box).open=true; };
+  }
+  draw(); openModal('🔗 Links verwalten',box,[{label:'Fertig',primary:true}],()=>{ for(const L of Object.values(live)) if(L.el._links) L.el._links(); after&&after(); });
+}
+
 /* ================= Start ================= */
 state = load();
 buildDock();
@@ -2211,6 +2290,7 @@ $('#btnClasses').onclick=openClasses;
 $('#btnAtt').onclick=openAttendance;
 $('#btnBg').onclick=openBg;
 $('#btnGong').onclick=playGong;
+$('#btnLinks').onclick=e=>openLinksPop(e.currentTarget);
 $('#btnGong').oncontextmenu=e=>{ e.preventDefault(); openSounds(); };
 $('#btnMenu').onclick=e=>openMenu(e.currentTarget);
 $('#lessonPill').onclick=showBigTime;
